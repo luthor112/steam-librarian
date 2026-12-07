@@ -43,6 +43,7 @@ type PluginConfig = {
     community_download: boolean;
     old_download_detection: boolean;
     download_custom_command: string;
+    missing_download_as_completed: boolean;
 }
 
 var pluginConfig: PluginConfig = {
@@ -62,7 +63,8 @@ var pluginConfig: PluginConfig = {
     app_downgrader: false,
     community_download: true,
     old_download_detection: false,
-    download_custom_command: ""
+    download_custom_command: "",
+    missing_download_as_completed: false
 };
 
 // 0: Do nothing
@@ -495,6 +497,7 @@ const SettingsContent = () => {
             <SingleSetting name="app_downgrader" type="bool" label="Enable App Downgrader" description="Check ReadMe for instructions" />
             <SingleSetting name="community_download" type="bool" readonly={true} label="Download button for screenshots" description="Add a download button for screenshots in the Community Hub" />
             <SingleSetting name="download_custom_command" type="text" label="Custom command for download completion" description="Command to run on download completion" />
+            <SingleSetting name="missing_download_as_completed" type="bool" label="Treat missing downloads as completed" description="May solve download completion detection problems" />
         </div>
     );
 };
@@ -548,20 +551,27 @@ export default definePlugin(async () => {
     SteamClient.Downloads.RegisterForDownloadItems(async (isDownloading: boolean, downloadItems: any) => {
         void isDownloading;
 
+        let downloadCompleted = false;
         const current_app_item = downloadItems.find((el: any) => ((el.item_data.length > 0) && (el.item_data[0] as DownloadItem).appid === pluginSelf.current_download_appid));
         if (current_app_item ) {
             const current_app = current_app_item.item_data[0] as DownloadItem;
             if (current_app.completed) {
-                if (downloadCompletionTask == 1) {
-                    console.log("[steam-librarian] Download completed, shutting down");
-                    await run_command({ custom_command: "shutdown /s /t 0" });
-                } else if (downloadCompletionTask == 2) {
-                    console.log("[steam-librarian] Download completed, running custom command");
-                    await run_command({ custom_command: pluginConfig.download_custom_command });
-                }
-                pluginSelf.current_download_appid = 0;
-                downloadCompletionTask = 0;
+                downloadCompleted = true;
             }
+        } else if (pluginConfig.missing_download_as_completed) {
+            downloadCompleted = true;
+        }
+
+        if (downloadCompleted) {
+            if (downloadCompletionTask == 1) {
+                console.log("[steam-librarian] Download completed, shutting down");
+                await run_command({ custom_command: "shutdown /s /t 0" });
+            } else if (downloadCompletionTask == 2) {
+                console.log("[steam-librarian] Download completed, running custom command");
+                await run_command({ custom_command: pluginConfig.download_custom_command });
+            }
+            pluginSelf.current_download_appid = 0;
+            downloadCompletionTask = 0;
         }
     });
 

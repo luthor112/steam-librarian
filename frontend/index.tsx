@@ -131,6 +131,27 @@ var scrollToApp: number | undefined = undefined;
 async function OnPopupCreation(popup: any) {
     //await sleep(10000);
     if (popup.m_strName === "SP Desktop_uid0") {
+        // Hide What's New right away: the handler below is only registered after the 10 s sleep,
+        // so opening the Library before that would otherwise show it until the next navigation.
+        (async () => {
+            for (let i = 0; i < 120; i++) {
+                try {
+                    if (pluginConfig.remove_news) {
+                        const newsClass = findModule(e => e.UpdatesContainer).UpdatesContainer;
+                        const doc = popup.m_popup.document;
+                        if (!doc.getElementById("sl-no-news")) {
+                            const style = doc.createElement("style");
+                            style.id = "sl-no-news";
+                            style.textContent = `div.${newsClass}{display:none!important}`;
+                            doc.head.appendChild(style);
+                        }
+                        break;
+                    }
+                } catch {}
+                await sleep(250);
+            }
+        })();
+
         await sleep(10000);
         var mwbm = undefined;
         while (!mwbm) {
